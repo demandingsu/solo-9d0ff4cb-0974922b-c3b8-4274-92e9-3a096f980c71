@@ -1,0 +1,18 @@
+services:
+  necklace-api:
+    build: .
+    container_name: necklace-rethread
+    ports:
+      - "8000:8000"
+    volumes:
+      - necklace-data:/data
+    environment:
+      NECKLACE_DB: /data/necklace.db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  necklace-data:
