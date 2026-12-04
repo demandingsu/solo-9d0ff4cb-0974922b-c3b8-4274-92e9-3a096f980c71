@@ -100,3 +100,26 @@ class RegisterIn(BaseModel):
         default=None,
         description="要登记接回的珠段编号；为空时登记当前全部推荐珠段",
     )
+
+
+class BatchIn(BaseModel):
+    batch_no: str = Field(..., description="珠料批号，全局唯一")
+    color: str = Field(..., description="该批珠色，单一颜色")
+    stock: int = Field(..., ge=0, description="实存颗数，不能为负")
+
+    @field_validator("batch_no")
+    @classmethod
+    def _batch_no(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("批号不能为空")
+        if len(v) > MAX_LABEL_LEN:
+            raise ValueError(f"批号长度不能超过 {MAX_LABEL_LEN} 个字符")
+        if not _LABEL_RE.match(v):
+            raise ValueError("批号不能包含空白字符")
+        return v
+
+    @field_validator("color")
+    @classmethod
+    def _color(cls, v: str) -> str:
+        return _check_color(v)

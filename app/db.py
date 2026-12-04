@@ -55,6 +55,44 @@ CREATE TABLE IF NOT EXISTS corrections (
     note TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS bead_batches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_no TEXT NOT NULL UNIQUE,               -- 批号，全局唯一
+    color TEXT NOT NULL,                         -- 该批珠色（单一颜色）
+    stock INTEGER NOT NULL CHECK (stock >= 0),   -- 实存颗数
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS reservations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    work_order_id INTEGER NOT NULL REFERENCES work_orders(id),
+    status TEXT NOT NULL DEFAULT 'active',       -- active | released
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    released_at TEXT
+);
+
+-- 同一工单最多一笔有效预留
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reservation_active
+    ON reservations(work_order_id) WHERE status = 'active';
+
+CREATE TABLE IF NOT EXISTS reservation_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservation_id INTEGER NOT NULL REFERENCES reservations(id),
+    color TEXT NOT NULL,
+    batch_id INTEGER NOT NULL REFERENCES bead_batches(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    UNIQUE(reservation_id, color)                -- 同单同色只占一批
+);
+
+CREATE TABLE IF NOT EXISTS reservation_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    work_order_id INTEGER NOT NULL REFERENCES work_orders(id),
+    action TEXT NOT NULL,                        -- reserve | release | adjust | adjust_rollback
+    details TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 
@@ -105,6 +143,16 @@ def row_to_work_order(row: sqlite3.Row) -> dict[str, Any]:
         "status": row["status"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
+    }
+
+
+def row_to_batch(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "batch_no": row["batch_no"],
+        "color": row["color"],
+        "stock": row["stock"],
+        "created_at": row["created_at"],
     }
 
 
